@@ -9,10 +9,13 @@ COMFYUI_DIR="${COMFYUI_DIR:-${WORKSPACE:-/workspace}/ComfyUI}"
 H3_PYTHON="${H3_PYTHON:-/venv/main/bin/python}"
 H3_DRY_RUN="${H3_DRY_RUN:-0}"
 H3_SINGULARITY="${H3_SINGULARITY:-1}"
+# PRISM is the default generation model; stock FL2VA is optional.
+H3_FL2VA="${H3_FL2VA:-0}"
 H3_R2V="${H3_R2V:-1}"
 H3_REF_TOOLS="${H3_REF_TOOLS:-$H3_R2V}"
 H3_RELAYVSR="${H3_RELAYVSR:-1}"
-H3_TURBO="${H3_TURBO:-1}"
+# Distilled checkpoints may already contain the acceleration. Turbo LoRAs are opt-in.
+H3_TURBO="${H3_TURBO:-0}"
 H3_DIRECTOR="${H3_DIRECTOR:-1}"
 H3_STRICT_RELAYVSR="${H3_STRICT_RELAYVSR:-0}"
 AUTO_UPDATE="${AUTO_UPDATE:-false}"
@@ -23,7 +26,7 @@ export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
 export HF_HUB_DOWNLOAD_TIMEOUT="${HF_HUB_DOWNLOAD_TIMEOUT:-120}"
 export HF_HUB_ETAG_TIMEOUT="${HF_HUB_ETAG_TIMEOUT:-30}"
 export H3_ATTEMPTS COMFYUI_DIR
-for name in H3_DRY_RUN H3_SINGULARITY H3_R2V H3_REF_TOOLS H3_RELAYVSR H3_TURBO H3_DIRECTOR H3_STRICT_RELAYVSR; do
+for name in H3_DRY_RUN H3_SINGULARITY H3_FL2VA H3_R2V H3_REF_TOOLS H3_RELAYVSR H3_TURBO H3_DIRECTOR H3_STRICT_RELAYVSR; do
     [[ "${!name}" =~ ^[01]$ ]] || { echo "$name must be 0 or 1" >&2; exit 1; }
 done
 [[ "$H3_ATTEMPTS" =~ ^[1-9]$|^10$ ]] || { echo "H3_ATTEMPTS must be 1..10" >&2; exit 1; }
@@ -66,10 +69,12 @@ RELAY_MODELS=(
 )
 
 # Preserve the original encoder, FP16 video VAE and QwenVL-Mod GGUF pair.
-# Add the official separate FL2VA / Ref2VA weights requested by the user.
+# Download official FL2VA only on request; keep Ref2VA independently configurable.
 H3_HF="https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main"
+if [[ "$H3_FL2VA" == 1 ]]; then
+    LARGE_MODELS+=("diffusion_models|minimax_h3_fl2va_pruned_int8_convrot.safetensors|$H3_HF/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors|21000000000")
+fi
 LARGE_MODELS+=(
-    "diffusion_models|minimax_h3_fl2va_pruned_int8_convrot.safetensors|$H3_HF/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors|21000000000"
     "latent_upscale_models|minimax_h3_latent_upscaler_3d_v1_bf16.safetensors|$H3_HF/latent_upscale_models/minimax_h3_latent_upscaler_3d_v1_bf16.safetensors|700000000"
 )
 if [[ "$H3_R2V" == 1 ]]; then
